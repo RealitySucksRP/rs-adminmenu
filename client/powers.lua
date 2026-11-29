@@ -8,6 +8,28 @@ P.state={
     meleeboost=false,weaponboost=false,vehiclegod=false
 }
 
+local POLICE_DISPATCH_SERVICES = { 1, 2, 4, 6, 7, 8, 9, 10, 13, 14, 15 }
+local dispatchOverrideActive = false
+local lastDispatchPulseAt = 0
+local lastExplosiveAmmoAt = 0
+
+local function setPoliceDispatchEnabled(pid, enabled)
+    for _, serviceId in ipairs(POLICE_DISPATCH_SERVICES) do
+        EnableDispatchService(serviceId, enabled)
+    end
+    SetCreateRandomCops(enabled)
+    SetCreateRandomCopsNotOnScenarios(enabled)
+    SetCreateRandomCopsOnScenarios(enabled)
+    SetDispatchCopsForPlayer(pid, enabled)
+    SetPoliceRadarBlips(enabled)
+end
+
+local function disableDispatchOverride(pid)
+    if not dispatchOverrideActive then return end
+    dispatchOverrideActive = false
+    setPoliceDispatchEnabled(pid, false)
+end
+
 local function requirePower() return RSAdmin.Can('developer') or RSAdmin.Can('owner') end
 RSAdmin.LocalActions.operatorCoords=function()
     if not requirePower() then return {ok=false,error='Permission denied'} end
@@ -33,14 +55,18 @@ RSAdmin.LocalActions.togglePower=function(d)
     if P.state[key]==nil then return {ok=false,error='Unknown power'} end
     P.state[key]=not P.state[key]
     local ped=PlayerPedId(); local pid=PlayerId(); local on=P.state[key]
-    if key=='god' then SetPlayerInvincible(pid,on); SetEntityInvincible(ped,on) end
-    if key=='invisible' then SetEntityVisible(ped,not on,false); if on then SetLocalPlayerVisibleLocally(true) end end
+    if key=='god' then SetPlayerInvincible(pid,on); SetEntityInvincible(ped,on); SetEntityCanBeDamaged(ped,not on); SetEntityProofs(ped,on,on,on,on,on,on,on,on) end
+    if key=='invisible' then SetEntityVisible(ped,not on,false); if on then SetEntityAlpha(ped,0,false) else ResetEntityAlpha(ped) end end
     if key=='noreload' then SetPedInfiniteAmmoClip(ped,on) end
     if key=='infiniteammo' and not on then resetWeaponAmmoFlags(ped) end
+    if key=='explosiveammo' and on then GetPedLastWeaponImpactCoord(ped); lastExplosiveAmmoAt=GetGameTimer() end
     if key=='thermal' then SetSeethrough(on) end
     if key=='nightvision' then SetNightvision(on) end
     if key=='noragdoll' then SetPedCanRagdoll(ped,not on) end
-    if key=='neverwanted' and not on then SetMaxWantedLevel(5) end
+    if key=='neverwanted' then
+        if on then disableDispatchOverride(pid)
+        else SetMaxWantedLevel(5) end
+    end
     if key=='ignored' then SetEveryoneIgnorePlayer(pid,on) end
     if key=='policeignore' then SetPoliceIgnorePlayer(pid,on) end
     if key=='meleeboost' then SetPlayerMeleeWeaponDamageModifier(pid,on and 8.0 or 1.0) end
@@ -65,18 +91,34 @@ RSAdmin.LocalActions.setWanted=function(d)
     if not requirePower() then return {ok=false,error='Permission denied'} end
     local level=math.max(0,math.min(5,math.floor(tonumber(d.level) or 0))); local pid=PlayerId()
     if P.state.neverwanted then P.state.neverwanted=false end
-    SetMaxWantedLevel(5)
-    if level==0 then ClearPlayerWantedLevel(pid); SetPlayerWantedLevel(pid,0,false)
-    else SetPlayerWantedLevel(pid,level,false); SetPlayerWantedLevelNow(pid,false) end
+    if level==0 then
+        ClearPlayerWantedLevel(pid)
+        SetPlayerWantedLevel(pid,0,false)
+        SetPlayerWantedLevelNow(pid,false)
+        disableDispatchOverride(pid)
+    else
+        if P.state.policeignore then P.state.policeignore=false end
+        if P.state.ignored then P.state.ignored=false end
+        SetPoliceIgnorePlayer(pid,false)
+        SetEveryoneIgnorePlayer(pid,false)
+        dispatchOverrideActive=true
+        lastDispatchPulseAt=GetGameTimer()
+        setPoliceDispatchEnabled(pid,true)
+        SetMaxWantedLevel(5)
+        SetPlayerWantedLevel(pid,level,false)
+        SetPlayerWantedLevelNow(pid,false)
+        SetPlayerWantedLevelNoDrop(pid,level,false)
+    end
     return {ok=true,level=level,state=P.state}
 end
 
 local function resetPowerEffects()
     local ped=PlayerPedId(); local pid=PlayerId()
-    SetPlayerInvincible(pid,false); SetEntityInvincible(ped,false); SetEntityVisible(ped,true,false)
+    SetPlayerInvincible(pid,false); SetEntityInvincible(ped,false); SetEntityCanBeDamaged(ped,true); SetEntityProofs(ped,false,false,false,false,false,false,false,false); SetEntityVisible(ped,true,false); ResetEntityAlpha(ped)
     SetRunSprintMultiplierForPlayer(pid,1.0); SetSwimMultiplierForPlayer(pid,1.0); SetPedMoveRateOverride(ped,1.0)
     SetPedInfiniteAmmoClip(ped,false); resetWeaponAmmoFlags(ped); SetSeethrough(false); SetNightvision(false); SetPedCanRagdoll(ped,true)
     SetMaxWantedLevel(5); ClearPlayerWantedLevel(pid); SetEveryoneIgnorePlayer(pid,false); SetPoliceIgnorePlayer(pid,false)
+    disableDispatchOverride(pid)
     SetPlayerMeleeWeaponDamageModifier(pid,1.0); SetPlayerWeaponDamageModifier(pid,1.0)
     local v=GetVehiclePedIsIn(ped,false)
     if v~=0 then SetEntityInvincible(v,false); SetVehicleTyresCanBurst(v,true); SetVehicleCanBeVisiblyDamaged(v,true) end
@@ -89,8 +131,9 @@ RSAdmin.LocalActions.fullGod=function()
         P.state[key]=true
     end
     local ped=PlayerPedId(); local pid=PlayerId()
+    disableDispatchOverride(pid)
     SetEntityHealth(ped,GetEntityMaxHealth(ped)); SetPedArmour(ped,100); ClearPedBloodDamage(ped); ResetPedVisibleDamage(ped)
-    SetPlayerInvincible(pid,true); SetEntityInvincible(ped,true); SetEntityVisible(ped,false,false); SetLocalPlayerVisibleLocally(true)
+    SetPlayerInvincible(pid,true); SetEntityInvincible(ped,true); SetEntityCanBeDamaged(ped,false); SetEntityProofs(ped,true,true,true,true,true,true,true,true); SetEntityVisible(ped,false,false); SetEntityAlpha(ped,0,false)
     SetPedInfiniteAmmoClip(ped,true); SetPedCanRagdoll(ped,false); SetMaxWantedLevel(0); ClearPlayerWantedLevel(pid)
     SetEveryoneIgnorePlayer(pid,true); SetPoliceIgnorePlayer(pid,true); SetPlayerMeleeWeaponDamageModifier(pid,8.0); SetPlayerWeaponDamageModifier(pid,4.0)
     local v=GetVehiclePedIsIn(ped,false)
@@ -130,8 +173,8 @@ end
 CreateThread(function()
     while true do
         local active=false; local ped=PlayerPedId(); local pid=PlayerId()
-        if P.state.god then SetPlayerInvincible(pid,true); SetEntityInvincible(ped,true); active=true end
-        if P.state.invisible then SetEntityVisible(ped,false,false); SetLocalPlayerVisibleLocally(true); active=true end
+        if P.state.god then SetPlayerInvincible(pid,true); SetEntityInvincible(ped,true); SetEntityCanBeDamaged(ped,false); SetEntityProofs(ped,true,true,true,true,true,true,true,true); active=true end
+        if P.state.invisible then SetEntityVisible(ped,false,false); SetEntityAlpha(ped,0,false); active=true end
         if P.state.superjump then SetSuperJumpThisFrame(pid); active=true end
         if P.state.fastrun then SetRunSprintMultiplierForPlayer(pid,1.49); SetPedMoveRateOverride(ped,1.49); active=true end
         if P.state.fastswim then SetSwimMultiplierForPlayer(pid,1.49); active=true end
@@ -146,13 +189,43 @@ CreateThread(function()
             active=true
         end
         if P.state.noreload then SetPedInfiniteAmmoClip(ped,true); active=true end
-        if P.state.explosiveammo then SetExplosiveAmmoThisFrame(pid); active=true end
+        if P.state.explosiveammo then
+            local weapon=GetSelectedPedWeapon(ped)
+            local group=weapon and GetWeapontypeGroup(weapon) or 0
+            if weapon and weapon~=joaat('WEAPON_UNARMED')
+                and group~=joaat('GROUP_MELEE')
+                and group~=joaat('GROUP_UNARMED')
+                and group~=joaat('GROUP_THROWN')
+                and group~=joaat('GROUP_HEAVY') then
+                local hit,hitCoords=GetPedLastWeaponImpactCoord(ped)
+                if hit and hitCoords then
+                    local now=GetGameTimer()
+                    if now-lastExplosiveAmmoAt>=65 then
+                        lastExplosiveAmmoAt=now
+                        AddOwnedExplosion(ped,hitCoords.x,hitCoords.y,hitCoords.z,2,1.0,true,false,0.45)
+                    end
+                end
+            end
+            active=true
+        end
         if P.state.fireammo then SetFireAmmoThisFrame(pid); active=true end
         if P.state.explosivemelee then SetExplosiveMeleeThisFrame(pid); active=true end
         if P.state.noragdoll then SetPedCanRagdoll(ped,false); active=true end
         if P.state.neverwanted then ClearPlayerWantedLevel(pid); SetMaxWantedLevel(0); active=true end
         if P.state.ignored then SetEveryoneIgnorePlayer(pid,true); active=true end
         if P.state.policeignore then SetPoliceIgnorePlayer(pid,true); active=true end
+        if dispatchOverrideActive then
+            if GetPlayerWantedLevel(pid)==0 then
+                disableDispatchOverride(pid)
+            else
+                local now=GetGameTimer()
+                if now-lastDispatchPulseAt>=1000 then
+                    lastDispatchPulseAt=now
+                    SetMaxWantedLevel(5)
+                    SetDispatchCopsForPlayer(pid,true)
+                end
+            end
+        end
         if P.state.vehiclegod then local v=GetVehiclePedIsIn(ped,false); if v~=0 then SetEntityInvincible(v,true); SetVehicleTyresCanBurst(v,false); SetVehicleCanBeVisiblyDamaged(v,false) end; active=true end
         Wait(active and 0 or 350)
     end

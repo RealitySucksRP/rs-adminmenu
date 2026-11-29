@@ -1,10 +1,10 @@
 fx_version 'cerulean'
-game 'gta5'
+games { 'gta5', 'gta5enhanced' }
 lua54 'yes'
 
 author 'RealitySucksRP'
 description 'RS Admin Menu - cinematic server owner / developer command center'
-version '0.15.14'
+version '0.15.20'
 
 ui_page 'web/index.html'
 
@@ -36,7 +36,8 @@ client_scripts {
     'client/vehicle_lab.lua',
     'client/entity_laser.lua',
     'client/devtools.lua',
-    'client/pathways.lua'
+    'client/pathways.lua',
+    'client/addon_ops.lua'
 }
 
 server_scripts {
@@ -52,7 +53,8 @@ server_scripts {
     'server/player_actions.lua',
     'server/operations.lua',
     'server/devtools.lua',
-    'server/pathways.lua'
+    'server/pathways.lua',
+    'server/addon_ops.lua'
 }
 
 files {
@@ -67,6 +69,8 @@ files {
     'web/rs-interactive-3d.css',
     'web/rs-interactive-3d.js',
     'web/rs-operations-polish.js',
+    'web/rs-admin-addons.css',
+    'web/rs-admin-addons.js',
     'web/assets/map.webp',
     'web/assets/*',
     'web/assets/**/*',

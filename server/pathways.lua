@@ -372,9 +372,14 @@ end)
 exports('GetPathwayStatus',function(src) return assignmentsFor(tonumber(src)) end)
 exports('AssignPathway',function(src,key,forced) local t=tonumber(src); if not t then return false,'player required' end; return assign(0,t,key,forced) end)
 
+local guideRate={}
 RegisterNetEvent('rs-admin:pathways:guide',function(trackKey,route)
-    local src=source; if not GetPlayerName(src) then return end; showStatus(src,clean(trackKey or '',48),route==true)
+    local src=source; if not GetPlayerName(src) then return end
+    local now=GetGameTimer(); if (guideRate[src] or 0)>now then return end
+    guideRate[src]=now+1500
+    showStatus(src,clean(trackKey or '',48),route==true)
 end)
+AddEventHandler('playerDropped',function() guideRate[source]=nil end)
 
 RegisterCommand((CFG.Command or 'pathway'),function(src,args)
     if src<=0 or not CFG.Enabled or not (CFG.Tracking and CFG.Tracking.ChatCommand) then return end

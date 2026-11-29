@@ -855,6 +855,9 @@ end,false)
 
 RegisterCommand(Config.ReportCommand,function(src,args)
     if src==0 then return end
+    if not allowRate(src) then
+        TriggerClientEvent('rs-admin:client:message',src,{by='RS Admin',text='Please wait a moment before sending another report.'}); return
+    end
     local msg=table.concat(args,' ')
     if msg=='' then TriggerClientEvent('rs-admin:client:promptReport',src); return end
     local res=handlers['report:create'].fn(src,{message=msg})
