@@ -1,7 +1,9 @@
 # RS Admin Menu
 
+**Latest packaged release:** [0.15.21](https://github.com/RealitySucksRP/rs-adminmenu/releases/latest/download/rs-adminmenu.zip)
+
 <p align="center">
-  <a href="https://reality-sucks-rp-webstore.tebex.io/package/7740493"><img src="https://raw.githubusercontent.com/RealitySucksRP/rs-adminmenu/main/web/assets/concepts/command-center.png" alt="RS Admin Menu cover preview" width="900"></a>
+  <a href="https://reality-sucks-rp-webstore.tebex.io/package/7740493"><img src="docs/images/rs-release-cover.webp" alt="RS Admin Menu cover preview" width="900"></a>
 </p>
 
 <p align="center">
