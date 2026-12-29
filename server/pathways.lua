@@ -218,8 +218,8 @@ local function notify(src,title,message,kind,t)
 end
 
 local function routeCurrent(src,t,a,force)
-    local tracking=t.tracking or {}; local global=CFG.Tracking or {}
-    if global.GPS==false or tracking.GPS==false then return end
+    local tracking=t.tracking or {}; local serverTracking=CFG.Tracking or {}
+    if serverTracking.GPS==false or tracking.GPS==false then return end
     local s=currentStep(t,a)
     if s and s.x and s.y and s.z then
         if force or (CFG.GPS and CFG.GPS.AutoRouteNextLocation) then

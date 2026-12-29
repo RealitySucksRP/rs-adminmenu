@@ -4,7 +4,7 @@ lua54 'yes'
 
 author 'RealitySucksRP'
 description 'RS Admin Menu - cinematic server owner / developer command center'
-version '0.15.20'
+version '0.15.21'
 
 ui_page 'web/index.html'
 
